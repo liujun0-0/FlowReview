@@ -1,4 +1,5 @@
 export interface Annotation {
+ risk?: string;
   id?: string; readerNodeId?: string; line: number; side?: 'old' | 'new'; type?: string; tier?: string; func?: string;
   process?: string; endpoint?: {method: string; path: string; evidence?: string}; branches?: string[]; why?: string; behavior?: string; role?: string; verdict?: string; assessmentReason?: string;
   risk_detail?: string; evidence?: string; counterfactual?: string; confidence?: string;
@@ -18,8 +19,16 @@ export interface ReaderNode {
   changeStatus?: 'added' | 'deleted' | 'modified' | 'unchanged' | 'unknown'; endpoint?: {method:string;path:string;evidence?:string}; rangeKind: string; located: boolean; relatedOnly: boolean; annotations: Annotation[];
 }
 export interface Chain { id: string; name: string; sideEffect: string; nodeIds: string[]; links?: { from: string; to: string; label?: string; confidence?: string; evidence?: string }[] }
-export interface Flow { id: string; title: string; requirement: string; before: string; after: string; status: string; chains: Chain[]; journey?: BusinessJourney }
+export interface CoverageGap {fileId:string; reason:string; side?: string; line?:number}
+export interface Flow { reviewChecks?: Record<string,{status:string;evidence:string}>; coverageGaps?: CoverageGap[]; id: string; title: string; requirement: string; before: string; after: string; status: string; chains: Chain[]; journey?: BusinessJourney }
+export interface Finding {
+ id:string; title:string; trigger:string; impact:string; evidence:string;
+ status:'confirmed'|'pending'|'suggestion'; severity?:'P0'|'P1'|'P2'|'P3';
+ nodeId:string; side:'old'|'new'; line:number;
+}
 export interface Manifest {
+ findings?:Finding[];
+ coverageGaps?: CoverageGap[];
   version: number; id: string; title: string; createdAt: string; reportHash: string;
   repositories: { project: string; path: string; mode: string; base: string; head: string | null; fingerprint: string }[];
   warnings: string[]; flows: Flow[]; nodes: Record<string, ReaderNode>; files: Record<string, SourceFile>;

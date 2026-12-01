@@ -1,3 +1,4 @@
+import { RiskReview } from './RiskReview';
 import { DependencyCanvas, isDependencyFlow } from './DependencyCanvas';
 import { BoundaryDetails } from './BoundaryDetails';
 import { ChainReader } from './ChainReader';
@@ -128,6 +129,7 @@ export function ReviewReader() {
   const [sequenceView,setSequenceView] = useState(true);
   const [chainReading,setChainReading] = useState(false);
   const [chainMode,setChainMode] = useState<'diff' | 'old' | 'new'>('diff');
+  const [findingFocus, setFindingFocus] = useState<import('./types').Finding>();
   const [mode, setMode] = useState<'diff' | 'old' | 'new'>('diff'); const [split, setSplit] = useState(false);
   const [explain, setExplain] = useState(true); const [completeMethod, setCompleteMethod] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set()); const [selected, setSelected] = useState('');
@@ -172,14 +174,15 @@ export function ReviewReader() {
       newRange: candidate.side === 'new' ? [candidate.symbol.start, candidate.symbol.end] : null, located: true, annotations: [], relatedOnly: true };
     sourceNavigation.remember(peek?.owner || selected); setMode(candidate.side); setFull(node); setPeek(undefined); codePane.current?.scrollTo({ top: 0 });
   };
-  const selectMethod = useCallback((_fileId: string, nodeId: string, stepId?: string) => {
+  const selectMethod = useCallback((_fileId: string, nodeId: string, stepId?: string, targetFlowId = flowId) => {
     const node = manifest?.nodes[nodeId]; if (!node) return;
     setBoundary(undefined);
+    setFindingFocus(undefined);
     setBusinessStepId(stepId || ''); setModuleId(node.fileId); setSelected(nodeId); setShowAllCode(false); setFull(undefined); setPeek(undefined);
     setMode(node.relatedOnly || node.changeStatus === 'unchanged' ? node.side : 'diff'); setCompleteMethod(true);
     setExpanded(current => new Set([...current, nodeId]));
     if (node.rangeKind !== 'method') openFull(node);
-    codePane.current?.scrollTo({ top: 0 }); savePosition({ flow: flowId, node: nodeId });
+    codePane.current?.scrollTo({ top: 0 }); savePosition({ flow: targetFlowId, node: nodeId });
   }, [manifest, openFull, savePosition, flowId]);
   const selectModule = useCallback((id: string, nodeId?: string, stepId?: string) => {
     setBoundary(undefined);
@@ -238,7 +241,17 @@ export function ReviewReader() {
   return <SourceViewerProvider><div className={`reader ${panelOpen ? 'rr-has-code' : ''} ${nav !== 'flow' ? 'rr-source-mode' : ''}`}>
     <header className="rr-top"><div><h1><span className="rr-brand">FlowReview</span>{manifest.title}</h1><small>固定源码快照 · {new Date(manifest.createdAt).toLocaleString()} · {Object.keys(manifest.files).length} 个文件 / {Object.keys(manifest.nodes).length} 个阅读节点</small></div><div className="rr-actions"><span>{marks.filter(m => m.read).length} 处看过 · {questionIds.length} 处疑问</span><button onClick={theme.cycleTheme}>主题：{{ auto: '跟随系统', light: '浅色', dark: '深色' }[theme.mode]}</button><button onClick={async () => { await saveQueue.current; if (hasPending()) { setNotice('还有未保存内容，请先保留疑问文本并处理保存错误，再停止服务。'); return; } try { await api('stop', {}); setStopped(true); } catch (e) { setNotice(String(e)); } }}>停止本地服务</button></div></header>
     <aside className="rr-sidebar"><div className="rr-navtabs"><button aria-pressed={nav === 'flow'} onClick={() => { setBoundary(undefined);setNav('flow'); setFull(undefined); }}>功能链</button><button aria-pressed={nav === 'file'} onClick={() => { setBoundary(undefined);setNav('file'); setFull(undefined); }}>文件</button><button aria-pressed={nav === 'questions'} onClick={() => { setBoundary(undefined);setNav('questions'); setFull(undefined); }}>我的疑问 {questionIds.length}</button></div>
-      {nav === 'flow' ? manifest.flows.map(f => <button key={f.id} className={`rr-navitem ${f.id === flowId ? 'active' : ''}`} onClick={() => { setBoundary(undefined);setFlowId(f.id); setBusinessStepId(''); setModuleId(''); setShowAllCode(false); setSelected(''); setFull(undefined); main.current?.scrollTo({ top: 0 }); }}><b>{f.title}</b><small>{unique(f.chains.flatMap(c => c.nodeIds)).filter(id => !hideTests || !isTestNode(id)).length} / {unique(f.chains.flatMap(c => c.nodeIds)).length} 个阅读节点 · {f.status}</small></button>) : nav === 'file' ? <><input aria-label="查找文件" placeholder="查找文件或项目" value={search} onChange={e => setSearch(e.target.value)} />{files.map(file => <button className={`rr-navitem ${(fileNode && fileNode.fileId === file.id) || syntheticFile?.id === file.id ? 'active' : ''}`} key={file.id} onClick={() => { setSelected(file.nodeIds[0] || `file:${file.id}`); setFull(undefined); }}><b>{file.path}</b>{isTestSource(file.path) && <span className="rr-test-tag">测试代码</span>}<small>{file.project} · {file.changed ? '有文件变化' : '原有文件'} · {file.nodeIds.length ? '已关联说明' : '未归入功能链，仍需查看'}</small></button>)}</> : <>{questionIds.filter(id => !hideTests || !isTestNode(id)).map(id => <button key={id} className="rr-navitem" onClick={() => navigate(id)}>{manifest.nodes[id].title}<small>{reading.marks[id].note || '尚未填写问题内容'}</small></button>)}{!questionIds.length && <p>在代码旁点击“记个疑问”，可集中回顾。</p>}</>}
+      {nav === 'flow' ? <RiskReview manifest={manifest} open={finding => {
+        const node = manifest.nodes[finding.nodeId];
+        if (!node) return;
+        const owner = manifest.flows.find(f => f.chains.some(c => c.nodeIds.includes(node.id)));
+        if (owner) setFlowId(owner.id);
+        selectMethod(node.fileId, node.id, undefined, owner?.id || flowId);
+        setFindingFocus(finding);
+        setMode(finding.side);
+        const range: [number, number] = [finding.line, finding.line];
+        setFull({...node, title: node.title + ' · L' + finding.line, side: finding.side, range, [finding.side === 'old' ? 'oldRange' : 'newRange']: range});
+      }} renderFlow={f => <button key={f.id} className={`rr-navitem ${f.id === flowId ? 'active' : ''}`} onClick={() => { setBoundary(undefined);setFlowId(f.id); setBusinessStepId(''); setModuleId(''); setShowAllCode(false); setSelected(''); setFull(undefined); main.current?.scrollTo({ top: 0 }); }}><b>{f.title}</b><small>{unique(f.chains.flatMap(c => c.nodeIds)).filter(id => !hideTests || !isTestNode(id)).length} / {unique(f.chains.flatMap(c => c.nodeIds)).length} 个阅读节点 · {f.status}</small></button>} /> : nav === 'file' ? <><input aria-label="查找文件" placeholder="查找文件或项目" value={search} onChange={e => setSearch(e.target.value)} />{files.map(file => <button className={`rr-navitem ${(fileNode && fileNode.fileId === file.id) || syntheticFile?.id === file.id ? 'active' : ''}`} key={file.id} onClick={() => { setSelected(file.nodeIds[0] || `file:${file.id}`); setFull(undefined); }}><b>{file.path}</b>{isTestSource(file.path) && <span className="rr-test-tag">测试代码</span>}<small>{file.project} · {file.changed ? '有文件变化' : '原有文件'} · {file.nodeIds.length ? '已关联说明' : '未归入功能链，仍需查看'}</small></button>)}</> : <>{questionIds.filter(id => !hideTests || !isTestNode(id)).map(id => <button key={id} className="rr-navitem" onClick={() => navigate(id)}>{manifest.nodes[id].title}<small>{reading.marks[id].note || '尚未填写问题内容'}</small></button>)}{!questionIds.length && <p>在代码旁点击“记个疑问”，可集中回顾。</p>}</>}
       <details className="rr-evidence"><summary>版本、范围与采集说明</summary><p>快照 {manifest.id}</p>{manifest.repositories.map(r => <p key={r.project}>{r.project}<br/>{r.mode}：{r.base.slice(0, 12)} → {r.head?.slice(0, 12) || '采集时的工作区'}<br/>源码指纹 {r.fingerprint.slice(0, 16)}</p>)}{manifest.warnings.map((w, i) => <p key={i}>{w}</p>)}</details>
     </aside>
     <main className="rr-main" ref={main}>
@@ -251,6 +264,6 @@ export function ReviewReader() {
       {!panelOpen && !chainReading && <p className="rr-source-prompt">点击流程图中的方法，在右侧查看源码与变化；图的位置保持不动。</p>}
 
     </main>
-    {panelOpen && <aside className="rr-code-panel" ref={codePane} aria-label="源码侧栏"><header className="rr-code-panel-header"><strong>{activeBoundary ? activeBoundary==='entry'?'入口参数示例':'最终结果示例' : full ? '完整文件' : selectedMethod ? selectedMethod.title + '()' : activeStep ? activeStep.title : '源码与变化'}</strong><button onClick={() => { setFull(undefined); setBusinessStepId(''); setModuleId(''); setSelected(''); setShowAllCode(false); setPeek(undefined); setNav('flow');setBoundary(undefined); }}>{activeBoundary?'关闭示例':'关闭源码'}</button></header>{activeBoundary&&flow?<BoundaryDetails entryId={boundary?.entryId} kind={activeBoundary} flow={flow} manifest={manifest} onMethod={id=>selectMethod(manifest.nodes[id].fileId,id)}/>:sourceContent}</aside>}
+    {panelOpen && <aside className="rr-code-panel" ref={codePane} aria-label="源码侧栏"><header className="rr-code-panel-header"><strong>{activeBoundary ? activeBoundary==='entry'?'入口参数示例':'最终结果示例' : full ? full.title : selectedMethod ? selectedMethod.title + '()' : activeStep ? activeStep.title : '源码与变化'}</strong><button onClick={() => { setFull(undefined); setBusinessStepId(''); setModuleId(''); setSelected(''); setShowAllCode(false); setPeek(undefined); setNav('flow');setBoundary(undefined); }}>{activeBoundary?'关闭示例':'关闭源码'}</button></header>{activeBoundary&&flow?<BoundaryDetails entryId={boundary?.entryId} kind={activeBoundary} flow={flow} manifest={manifest} onMethod={id=>selectMethod(manifest.nodes[id].fileId,id)}/>:<>{full && findingFocus?.nodeId === full.id && <section className="rr-risk-review"><strong>{findingFocus.title}</strong><p>{findingFocus.trigger}</p><p>{findingFocus.impact}</p><details><summary>证据与源码位置</summary>{findingFocus.evidence} · {findingFocus.side === 'old' ? '修改前' : '修改后'} L{findingFocus.line}</details></section>}{sourceContent}</>}</aside>}
   </div></SourceViewerProvider>;
 }

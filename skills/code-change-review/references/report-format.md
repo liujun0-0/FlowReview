@@ -174,3 +174,7 @@ chain.links 表达谁调用谁、条件/异步/跨服务边界；from/to 是本�
 ### 示例采集完整性（3.6.3）
 
 存在 journey.entries 时，请求与响应示例均存到对应 entry，不回退到功能总 source。每个方向提供有 title/content/evidence 的示例，或填写 exampleGaps: {"request":"具体缺失原因","response":"具体缺失原因"}；缺一方向时只填该方向原因。按 Controller 参数绑定、DTO 继承/字段、响应包装和序列化核对；可从契约构造去标识示意值并注明非实测。只核对 DTO 时，标题明确“DTO 片段，非完整 HTTP 响应”；不能编造 code/data/result 包装或拿别的接口的例子复用。无请求体也提供实际 HTTP 方法和 URL 的请求示例。
+
+## 风险导航与问题清单（3.7）
+
+每个改动 hop 填 risk（高、中、低、未评估）和 risk_detail。只有全部改动有明确低风险依据、功能完整且没有关联问题时才默认折叠。问题清单 findings 是报告顶层数组，每条绑定唯一 hopId 和固定源码侧及行号。字段包括 id、status（confirmed、pending、suggestion）、title、trigger、impact、evidence、hopId、side（old、new）、line。已确认问题须填写 severity（P0、P1、P2、P3）。待核对无法定位源码时继续记在 unknowns。不要从风险说明推断问题等级。

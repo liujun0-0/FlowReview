@@ -136,3 +136,25 @@ test('snapshot retains business context and maps unchanged implementation anchor
  const f=fixture(t);f.report.flowPoints[0].journey={source:{actor:'客户端',entry:'POST /import',purpose:'业务全流程',input:'文件',outcome:'结果'},coverage:{status:'partial',boundaries:['未执行测试']},steps:[{id:'entry',title:'业务入口',project:'project',layer:'接口层',purpose:'接收请求',input:'文件',output:'任务',process:'委派服务',branches:[],tables:[],downstreams:[],implementationIds:['a'],evidence:['A.java:3'],change:{status:'unchanged'}}],links:[]};
  const m=f.build();const journey=m.flows[0].journey;assert.equal(journey.source.entry,'POST /import');assert.ok(m.nodes[journey.steps[0].implementationIds[0]]);assert.equal(journey.steps[0].change.status,'unchanged');
 });
+
+test('unassigned changed lines stay visible as coverage gaps even when a flow claims completeness', t => {
+  const f = fixture(t);
+  writeFileSync(join(f.repo, 'A.java'), 'class A {\n  void work() {\n    System.out.println("after");\n  }\n}\n');
+  writeFileSync(join(f.repo, 'unassigned.txt'), 'new');
+  const m = f.build();
+  assert.deepEqual(m.flows[0].coverageGaps, []);
+  assert.equal(m.coverageGaps.length, 1);
+  assert.equal(m.files[m.coverageGaps[0].fileId].path, 'unassigned.txt');
+});
+
+test('preflight rejects unsupported finding anchors and low risk without evidence', t => {
+  const f = fixture(t);
+  f.report.findings = [{id:'p',status:'pending',title:'待查',trigger:'触发',impact:'影响',evidence:'证据',hopId:'wrong',side:'old',line:3}];
+  assert.throws(() => validateReport(f.report), /不存在的 hop/);
+  f.report.findings[0].hopId = 'a';
+  f.report.findings[0].line = 0;
+  assert.throws(() => validateReport(f.report), /问题格式无效/);
+  delete f.report.findings;
+  f.report.flowPoints[0].reviewChecks = {};
+  assert.throws(() => validateReport(f.report), /核查状态缺失/);
+});

@@ -3,7 +3,7 @@ name: code-change-review
 license: MIT
 description: 按功能点和已验证的调用链整理代码变更，评估必要性、风险与需求覆盖，默认生成包含业务全链路、方法框内过程与调用的本地浏览器阅读报告（JSON、固定源码快照和 localhost 访问地址），或按要求提供轻量摘要。用于“出 review 文件”“按调用链整理改动”“生成变更报告”“评审这次改动”；普通找 bug 优先使用代码审查工具。本 skill 的结构化自审不能替代独立审查。
 metadata:
-  version: 3.6.5
+  version: 3.8.0
   requires:
     bins: ["python", "git", "node"]
 ---
@@ -88,6 +88,12 @@ metadata:
 细看项填写 `focus`：`算法 / 状态流转 / 并发 / 事务 / 错误处理 / 边界`，可多选。
 
 ## 4. 评估必要性与验证
+
+每个功能新增 reviewChecks 对象，键为 logic、performance、readability、necessity、reuse、comments、regression。每项填写 status（checked、pending、na）和具体 evidence。checked 说明检查过的路径或测试，pending 说明缺口，na 写明为何不适用。用实际 Git 变更核对源码节点覆盖，保留未归类文件、未标注的变更与未核查边界，不能为了折叠而标完整。生成快照前通过阅读器 --validate-only 核对字段和问题锚点格式，采集快照时另外校验行是否落在固定源码内。
+
+逐功能核查逻辑与回归、性能、可读性与简化、必要性、复用、关键注释。写明证据和未核查范围。每个变更节点用 risk（高/中/低/未评估）与 risk_detail 说明依据，低风险必须说明为何可略读。
+
+报告顶层填写 findings 数组。每项写唯一 id、status（confirmed/suggestion/pending）、title、trigger、impact、evidence、hopId、side（old/new）及该侧准确 line。hopId 唯一定位报告的源码节点。confirmed 须提供 severity（P0–P3，按实际影响），并有实际触发条件与后果。建议与待核对独立记录。已检查且无问题记录则填空数组，未采集则省略。
 
 细看项说明方法整体作用 `role`、为什么改 `why`、不改会怎样 `counterfactual`，给 `verdict`：
 
