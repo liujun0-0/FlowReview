@@ -11,6 +11,7 @@ export function RiskReview({manifest, renderFlow, open, openGap}: {
  const [sort, setSort] = useState('original');
  const [filter, setFilter] = useState('all');
  const findings = manifest.findings || [];
+ const severityCounts = [0,1,2,3].map(i => findings.filter(f => rank(f) === i).length);
  const gapsByFile = new Map<string, NonNullable<Manifest['coverageGaps']>>();
  for (const gap of manifest.coverageGaps || []) {
   const rows = gapsByFile.get(gap.fileId) || [];
@@ -71,8 +72,9 @@ export function RiskReview({manifest, renderFlow, open, openGap}: {
  return <>
   <section className="rr-risk-review" aria-label="风险总览">
    <strong>风险总览</strong>
-   <p>{manifest.findings === undefined ? '未采集问题清单' : [0,1,2,3].map(i => 'P'+i+' '+findings.filter(f => rank(f) === i).length).join(' · ')}</p>
-   <p>高风险功能 {rows.filter(r => r.risk === 3).length} · 含未评估 {rows.filter(r => r.unknown).length} · 待核对 {findings.filter(affectsDecision).length}</p>
+   <p>{manifest.findings === undefined ? '未采集问题清单' : severityCounts.some(Boolean) ? severityCounts.map((count,i) => `P${i}（${count}）`).join(' · ') : '已确认问题 0 项'}</p>
+   <p>高风险功能 {rows.filter(r => r.risk === 3).length} · 含未评估 {rows.filter(r => r.unknown).length}</p>
+   <p>待核对 {findings.filter(affectsDecision).length} 项</p>
    <label>功能排序 <select value={sort} onChange={e => setSort(e.target.value)}><option value="original">报告顺序</option><option value="risk">风险优先</option><option value="issues">问题优先</option></select></label>
    <label>筛选功能 <select value={filter} onChange={e => setFilter(e.target.value)}>
     {filters.map(([value,label]) => {

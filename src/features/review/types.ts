@@ -33,7 +33,7 @@ export interface Finding {
  nodeId:string; side:'old'|'new'; line:number;
 }
 export interface Manifest {
- reviewSummary?: { what: string; how: string; focus?: string; skippable: string };
+ reviewSummary?: { what: string; how: string; focus?: string; focusFlowId?: string; skippable: string };
  findings?:Finding[];
  coverageGaps?: CoverageGap[];
   version: number; id: string; title: string; createdAt: string; reportHash: string;

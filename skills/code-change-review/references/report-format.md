@@ -190,3 +190,5 @@ comparison.summary 是接口折叠时显示的一句业务摘要。旧报告可�
 3.13 增加顶层 reviewSummary，含 what、how、skippable 三个非空字符串，可加 focus 简述最值得检查的行为或实现边界。待核对 finding 仅在缺失证据影响审阅判断时填写 decisionImpact，并同时提供 nextStep 和原有源码锚点。常规采集缺口继续留在覆盖或核查记录中。
 
 3.14 支持可选的 flowPoints[].reviewFocus，含 what、why 和 target。target 使用 {entryId, behaviorIndex} 指向本功能接口下零起始的行为卡片，或使用 {findingId} 跳到本功能的已确认问题或影响判断的待核对项源码。每个功能只写最值得核对的一项。
+
+3.15 增加可选的 reviewSummary.focusFlowId，指向带 reviewFocus 的功能。接口的 fit 表达需求符合度，运行验证由 test/gap 证据表达。

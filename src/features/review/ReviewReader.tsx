@@ -296,9 +296,12 @@ export function ReviewReader() {
         setFull({...node, title: node.title + ' · L' + finding.line, side: finding.side, range, [finding.side === 'old' ? 'oldRange' : 'newRange']: range});
       };
   const focus = flow?.reviewFocus;
-  function focusAction() {
-    if (!focus) return;
-    const target = focus.target;
+  const summaryFocusFlow = manifest.flows.find(f => f.id === manifest.reviewSummary?.focusFlowId);
+  function focusAction(targetFlow = flow) {
+    if (!targetFlow?.reviewFocus) return;
+    const target = targetFlow.reviewFocus.target;
+    setShowReportSummary(false);
+    setFlowId(targetFlow.id);
     if ('findingId' in target) {
       const finding = manifest?.findings?.find(f => f.id === target.findingId);
       if (finding) openFinding(finding);
@@ -306,7 +309,7 @@ export function ReviewReader() {
     }
     if (evidenceOrigin.current) goBack();
     setBoundary(undefined); setBusinessStepId(''); setSelected(''); setModuleId(''); setFull(undefined);
-    setEntryChoice(current => ({...current,[flowId]:target.entryId}));
+    setEntryChoice(current => ({...current,[targetFlow.id]:target.entryId}));
     setBehaviorJump({anchor:behaviorAnchor(target.entryId,target.behaviorIndex)});
   }
   return <SourceViewerProvider><div className={`reader ${panelOpen ? 'rr-has-code' : ''} ${nav !== 'flow' ? 'rr-source-mode' : ''}`}>
@@ -334,7 +337,9 @@ export function ReviewReader() {
        <dl className="rr-summary">
         <dt>改了什么</dt><dd>{manifest.reviewSummary?.what || '从左侧选一个功能查看改动'}</dd>
         <dt>怎么改的</dt><dd>{manifest.reviewSummary?.how || '在功能详情中查看接口对比和调用链'}</dd>
-        <dt>重点看什么</dt><dd>{manifest.reviewSummary?.focus}{priorityFindings.length ? <ol>{priorityFindings.map(finding=><li key={finding.id}>
+        <dt>重点看什么</dt><dd>{manifest.reviewSummary?.focus}{summaryFocusFlow?.reviewFocus && <>
+        {' '}<button onClick={() => focusAction(summaryFocusFlow)}>{'findingId' in summaryFocusFlow.reviewFocus.target ? '定位重点源码 ↗' : '查看重点行为 ↓'}</button>
+       </>}{priorityFindings.length ? <ol>{priorityFindings.map(finding=><li key={finding.id}>
         <b>{finding.status==='confirmed' ? finding.severity : '待核对'} · {finding.title}</b>
         {finding.status === 'pending' && <p>{finding.decisionImpact}</p>}
         <p>{finding.nextStep || finding.impact} <button onClick={()=>openFinding(finding)}>定位相关源码 ↗</button></p>
@@ -350,7 +355,7 @@ export function ReviewReader() {
         <strong>重点核对</strong>
         <p><b>{focus.what}</b></p>
         <p>{focus.why}</p>
-        <button onClick={focusAction}>{'findingId' in focus.target ? '定位相关源码 ↗' : '查看对应行为 ↓'}</button>
+        <button onClick={() => focusAction()}>{'findingId' in focus.target ? '定位相关源码 ↗' : '查看对应行为 ↓'}</button>
       </section>}<>{entries.length > 1 && <label>当前接口 <select value={activeEntry?.id || ''} onChange={event=>{
         const id=event.target.value;
         if (evidenceOrigin.current) goBack();
