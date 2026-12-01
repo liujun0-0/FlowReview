@@ -178,3 +178,9 @@ chain.links 表达谁调用谁、条件/异步/跨服务边界；from/to 是本�
 ## 风险导航与问题清单（3.7）
 
 每个改动 hop 填 risk（高、中、低、未评估）和 risk_detail。只有全部改动有明确低风险依据、功能完整且没有关联问题时才默认折叠。问题清单 findings 是报告顶层数组，每条绑定唯一 hopId 和固定源码侧及行号。字段包括 id、status（confirmed、pending、suggestion）、title、trigger、impact、evidence、hopId、side（old、new）、line。已确认问题须填写 severity（P0、P1、P2、P3）。待核对无法定位源码时继续记在 unknowns。不要从风险说明推断问题等级。
+
+### 接口行为对比（3.9）
+
+在 journey.entries 每个接口填写 comparison。before/after/requirement/assessment 为有依据的短文，preserve 为需保留的行为列表（无则空数组并在 assessment 解释），fit 取 matches、partial、deviation、unknown。evidence 数组每项填 kind（source/test/requirement/gap）、label、detail；source 必须填同功能 hopId、side（old/new）、line。test 必填 status（passed/failed/pending），可附相同源码定位；detail 写运行版本、命令与结果或尚未执行原因。需求和缺口可使用文字依据。旧报告可省略 comparison。
+
+comparison.summary 是接口折叠时显示的一句业务摘要。旧报告可省略。

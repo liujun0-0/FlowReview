@@ -41,3 +41,17 @@ test('multiple entry anchors resolve to snapshot ids and reject duplicate or for
  assert.throws(()=>resolveBusinessFlow({...journey,entries:[{...entry,implementationId:'foreign'}]},anchors),/未知实现/);
  assert.throws(()=>resolveBusinessFlow({...journey,entries:[{...entry,responseExamples:[{title:'无依据',content:'{}'}]}]},anchors),/示例/);
 });
+
+test('entry behavior evidence maps the correct source side and rejects unsupported conclusions', () => {
+ const entry = {id:'import',title:'导入',entry:'POST /import',implementationId:'h1',evidence:'A.java:3'};
+ const comparison = {before:'旧行为',after:'新行为',preserve:['兼容旧输入'],requirement:'需求',fit:'matches',assessment:'对照实现',evidence:[
+  {kind:'source',label:'旧实现',detail:'基准实现',hopId:'h1',side:'old',line:3},
+  {kind:'test',label:'运行验证',detail:'未执行',status:'pending'},
+ ]};
+ const resolve = c => resolveBusinessFlow({source,steps:[],links:[],entries:[{...entry,comparison:c}]},new Map([['h1','node1']]));
+ const [code, testing] = resolve(comparison).entries[0].comparison.evidence;
+ assert.deepEqual([code.nodeId,code.side,code.line],['node1','old',3]);
+ assert.equal(testing.status,'pending');
+ assert.throws(()=>resolve({...comparison,evidence:[testing]}),/缺实现或测试证据/);
+ assert.throws(()=>resolve({...comparison,evidence:[{...comparison.evidence[0],hopId:'foreign'}]}),/源码位置无效/);
+});

@@ -78,3 +78,9 @@
 .rr-function-canvas .rr-seq-methodhead,.rr-function-canvas .rr-canvas-step-anchor,.rr-function-canvas .rr-canvas-node{cursor:grab}.rr-function-canvas .rr-seq-methodhead:active,.rr-function-canvas .rr-canvas-step-anchor:active{cursor:grabbing}
 
 .rr-risk-review{padding:10px;border:1px solid var(--rr-border);border-radius:8px;overflow-wrap:anywhere}.rr-risk-review label,.rr-risk-review small{display:block}.rr-risk-review article{padding:6px;margin-top:6px;border-left:3px solid var(--rr-border)}.rr-risk-review .rr-risk-urgent{border-left-color:#c43737;font-weight:600}
+
+.rr-entry-comparison { margin-block: 1rem; }
+.rr-entry-comparison > details { border: 1px solid var(--rr-border); border-radius: 8px; padding: 10px; margin-block: 6px; }
+.rr-entry-comparison summary { cursor: pointer; overflow-wrap: anywhere; }
+
+.rr-entry-summary { display:block; margin:6px 0 0 1em; line-height:1.5; }

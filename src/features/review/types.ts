@@ -43,5 +43,13 @@ export interface BusinessStep {
  change:{status:'unchanged'|'modified'|'added'|'deleted'|'unknown';kind?:'behavior'|'implementation';before:string;after:string;reason:string;impact:string[]};
 }
 export interface BoundaryExample {title:string;content:string;language?:string;evidence:string;description?:string}
-export interface JourneyEntry {id:string;title:string;implementationId:string;entry:string;actor?:string;input?:string;purpose?:string;outcome?:string;evidence:string;requestExamples?:BoundaryExample[];responseExamples?:BoundaryExample[];exampleGaps?:{request?:string;response?:string};inferred?:boolean}
+export interface EntryEvidence {
+ kind:'source'|'test'|'requirement'|'gap'; label:string; detail:string;
+ status?:'passed'|'failed'|'pending'; nodeId?:string; side?:'old'|'new'; line?:number;
+}
+export interface EntryComparison {
+ summary?:string; before:string; after:string; preserve:string[]; requirement:string;
+ fit:'matches'|'partial'|'deviation'|'unknown'; assessment:string; evidence:EntryEvidence[];
+}
+export interface JourneyEntry {comparison?:EntryComparison;id:string;title:string;implementationId:string;entry:string;actor?:string;input?:string;purpose?:string;outcome?:string;evidence:string;requestExamples?:BoundaryExample[];responseExamples?:BoundaryExample[];exampleGaps?:{request?:string;response?:string};inferred?:boolean}
 export interface BusinessJourney {entries?:JourneyEntry[];source:{actor:string;entry:string;input:string;purpose:string;outcome:string;requestExamples?:BoundaryExample[];responseExamples?:BoundaryExample[];exampleGaps?:{request?:string;response?:string}};coverage:{status:string;boundaries:string[]};steps:BusinessStep[];links:{from:string;to:string;label:string;kind?:string;confidence?:string;evidence:string}[]}
