@@ -20,13 +20,20 @@ export interface ReaderNode {
 }
 export interface Chain { id: string; name: string; sideEffect: string; nodeIds: string[]; links?: { from: string; to: string; label?: string; confidence?: string; evidence?: string }[] }
 export interface CoverageGap {fileId:string; reason:string; side?: string; line?:number}
-export interface Flow { reviewChecks?: Record<string,{status:string;evidence:string}>; coverageGaps?: CoverageGap[]; id: string; title: string; requirement: string; before: string; after: string; status: string; chains: Chain[]; journey?: BusinessJourney }
+export interface FlowReviewFocus {
+ what:string; why:string;
+ target:{entryId:string; behaviorIndex:number} | {findingId:string};
+}
+export interface Flow { reviewFocus?: FlowReviewFocus; reviewChecks?: Record<string,{status:string;evidence:string}>; coverageGaps?: CoverageGap[]; id: string; title: string; requirement: string; before: string; after: string; status: string; chains: Chain[]; journey?: BusinessJourney }
 export interface Finding {
+ nextStep?:string;
+ decisionImpact?:string;
  id:string; title:string; trigger:string; impact:string; evidence:string;
  status:'confirmed'|'pending'|'suggestion'; severity?:'P0'|'P1'|'P2'|'P3';
  nodeId:string; side:'old'|'new'; line:number;
 }
 export interface Manifest {
+ reviewSummary?: { what: string; how: string; focus?: string; skippable: string };
  findings?:Finding[];
  coverageGaps?: CoverageGap[];
   version: number; id: string; title: string; createdAt: string; reportHash: string;
@@ -48,6 +55,7 @@ export interface EntryEvidence {
  status?:'passed'|'failed'|'pending'; nodeId?:string; side?:'old'|'new'; line?:number;
 }
 export interface EntryComparison {
+ behaviors?: {title:string;before:string;after:string;preserve:string[];evidenceIndices:number[]}[];
  summary?:string; before:string; after:string; preserve:string[]; requirement:string;
  fit:'matches'|'partial'|'deviation'|'unknown'; assessment:string; evidence:EntryEvidence[];
 }

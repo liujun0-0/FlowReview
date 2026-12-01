@@ -84,3 +84,10 @@
 .rr-entry-comparison summary { cursor: pointer; overflow-wrap: anywhere; }
 
 .rr-entry-summary { display:block; margin:6px 0 0 1em; line-height:1.5; }
+
+.rr-summary{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 14px;margin:10px 0 0}.rr-summary dt{font-weight:600}.rr-summary dd,.rr-summary ol{margin:0}.rr-summary ol{padding-inline-start:1.25em}.rr-summary li p{margin:4px 0}
+
+.rr-risk-badge{display:inline-block;border-radius:999px;padding:2px 8px;font-weight:600;color:#344054;background:#e8ebef}
+.rr-risk-level-1{color:#16613d;background:#d7f5e6}
+.rr-risk-level-2{color:#744209;background:#ffedc2}
+.rr-risk-level-3{color:#8b2030;background:#ffe0e4}

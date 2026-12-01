@@ -32,22 +32,31 @@ export function RiskReview({manifest, renderFlow, open, openGap}: {
   const low = !incomplete && manifest.coverageGaps?.length === 0 && !manifest.unknowns.length && flow.status === '完整' && risk === 1 && !unknown && !linked.length && manifest.findings !== undefined &&
     changed.every(n => n.located && n.annotations.every(a => a.risk_detail?.trim()));
   const best = Math.min(4, ...linked.map(rank));
-  return {flow, risk, unknown, low, incomplete, best, linked, count: linked.filter(f => rank(f) === best && best < 4).length};
+  return {flow, risk, unknown, low, incomplete, unchecked, best, linked, count: linked.filter(f => rank(f) === best && best < 4).length};
  });
  if (sort === 'risk') rows.sort((a,b) => b.risk-a.risk);
 
- const matches = (f: Finding) => filter === f.status || (f.status === 'confirmed' && f.severity === filter);
- const visible = rows.filter(r => filter === 'all' || (filter === 'high' && r.risk === 3) ||
-   (filter === 'pending' && (r.unknown || r.incomplete)) || r.linked.some(matches));
+ const affectsDecision = (f: Finding) => f.status === 'pending' && !!f.decisionImpact?.trim() && !!f.nextStep?.trim();
+ const matches = (f: Finding, value: string) => value === 'pending' ? affectsDecision(f) :
+   value === f.status || (f.status === 'confirmed' && f.severity === value);
+ const matchesFlow = (row: typeof rows[number], value: string) =>
+   value === 'all' || (value === 'high' && row.risk === 3) ||
+   (value === 'pending' && row.unknown) || row.linked.some(f => matches(f, value));
+ const filters = [
+   ['all', '全部'], ['high', '高风险'], ['confirmed', '已确认问题'],
+   ...[0,1,2,3].map(i => ['P'+i, 'P'+i]),
+   ['pending', '待核对及未评估'], ['suggestion', '改进建议'],
+ ];
+ const visible = rows.filter(row => matchesFlow(row, filter));
  if (sort === 'issues') {
   const score = (r: typeof rows[number]) => {
-   const ranks = r.linked.filter(f => filter === 'all' || filter === 'high' || matches(f)).map(rank);
+   const ranks = r.linked.filter(f => filter === 'all' || filter === 'high' || matches(f, filter)).map(rank);
    const best = Math.min(4, ...ranks);
    return {best, count:ranks.filter(n => n === best && n < 4).length};
   };
   visible.sort((a,b) => {const x=score(a), y=score(b); return x.best-y.best || y.count-x.count;});
  }
- const list = findings.filter(f => filter === 'all' || matches(f) ||
+ const list = findings.filter(f => filter === 'all' || matches(f, filter) ||
    (filter === 'high' && visible.some(r => r.linked.includes(f)))).sort((a,b) => rank(a)-rank(b));
  function gapButton(g: CoverageGap) {
   const file = manifest.files[g.fileId];
@@ -57,27 +66,43 @@ export function RiskReview({manifest, renderFlow, open, openGap}: {
   return <button onClick={()=>openGap(g)} disabled={!file}>{reason}{g.side ? ' · '+(g.side==='old'?'改前':'改后'):''}{g.line ? ' L'+g.line:''} · 查看差异 ↗</button>;
  }
  function row(r: typeof rows[number]) {
-  return <div key={r.flow.id}><small>{r.risk ? levels[r.risk] + '风险' : '未评估'}{r.risk && r.unknown ? ' · 部分未评估' : ''}{r.best < 4 ? ' · P' + r.best : ''}{r.incomplete && ' · 核查或覆盖待补'}</small>{renderFlow(r.flow)}
-   <details><summary>核查和覆盖</summary>{Object.entries(checkNames).map(([key,label]) => {
-     const check = r.flow.reviewChecks?.[key];
-     return <p key={key}>{label} · {check?.status === 'checked' ? '已核查' : check?.status === 'na' ? '不适用' : '未核查'} {check?.evidence}</p>;
-   })}{r.flow.coverageGaps?.map((g,i) => <p key={i}>{manifest.files[g.fileId]?.path} {gapButton(g)}</p>)}</details></div>;
+  return <div key={r.flow.id}><small><span className={`rr-risk-badge rr-risk-level-${r.risk}`}>{r.risk ? levels[r.risk] + '风险' : '未评估'}</span>{r.best < 4 ? ' · P' + r.best : ''}</small>{renderFlow(r.flow)}</div>;
  }
  return <>
   <section className="rr-risk-review" aria-label="风险总览">
    <strong>风险总览</strong>
-   <p>{manifest.coverageGaps ? '覆盖待补 ' + gapsByFile.size + ' 个文件 · ' + manifest.coverageGaps.length + ' 条记录' : '未采集变更覆盖证据'}</p>
-   {!!manifest.coverageGaps?.length && <details><summary>查看覆盖缺口</summary>{[...gapsByFile].map(([id,gaps])=><details key={id}><summary>{manifest.files[id]?.project}/{manifest.files[id]?.path} · {gaps.length} 条</summary>{gaps.map((g,i)=><p key={i}>{gapButton(g)}</p>)}</details>)}</details>}
    <p>{manifest.findings === undefined ? '未采集问题清单' : [0,1,2,3].map(i => 'P'+i+' '+findings.filter(f => rank(f) === i).length).join(' · ')}</p>
-   <p>高风险功能 {rows.filter(r => r.risk === 3).length} · 含未评估 {rows.filter(r => r.unknown).length} · 待核对 {findings.filter(f => f.status === 'pending').length + manifest.unknowns.length}</p>
+   <p>高风险功能 {rows.filter(r => r.risk === 3).length} · 含未评估 {rows.filter(r => r.unknown).length} · 待核对 {findings.filter(affectsDecision).length}</p>
    <label>功能排序 <select value={sort} onChange={e => setSort(e.target.value)}><option value="original">报告顺序</option><option value="risk">风险优先</option><option value="issues">问题优先</option></select></label>
-   <label>筛选 <select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">全部</option><option value="high">高风险</option><option value="confirmed">已确认问题</option>{[0,1,2,3].map(i => <option key={i}>P{i}</option>)}<option value="pending">待核对及未评估</option><option value="suggestion">改进建议</option></select></label>
-   {list.map(f => <article key={f.id} className={rank(f) < 2 ? 'rr-risk-urgent' : ''}>
+   <label>筛选功能 <select value={filter} onChange={e => setFilter(e.target.value)}>
+    {filters.map(([value,label]) => {
+      const count = rows.filter(row => matchesFlow(row, value)).length;
+      return <option key={value} value={value} disabled={count === 0 && value !== 'all'}>{label}（{count}）</option>;
+    })}
+   </select></label>
+   {list.filter(f => f.status !== 'pending' || affectsDecision(f)).map(f => <article key={f.id} className={rank(f) < 2 ? 'rr-risk-urgent' : ''}>
     <button onClick={() => open(f)}>{f.status === 'confirmed' ? f.severity : f.status === 'pending' ? '待核对' : '建议'} · {f.title} ↗</button>
     <small>{f.trigger} → {f.impact}</small><details><summary>证据</summary>{f.evidence}</details>
    </article>)}
-   {(filter === 'all' || filter === 'pending') && manifest.unknowns.map((u,i) => <p key={i}>待核对 · {u.what} · {u.reason}</p>)}
+
   </section>
+  <details className="rr-evidence"><summary>报告详情</summary>
+   <p>{manifest.coverageGaps ? '未关联说明 ' + gapsByFile.size + ' 个文件 · ' + manifest.coverageGaps.length + ' 条记录' : '未采集变更覆盖证据'}</p>
+   {!!manifest.coverageGaps?.length && <details><summary>查看未关联的变更</summary><p>这些是 Git 差异中未关联到报告说明的记录。按文件查阅，优先核对业务逻辑和对外契约变化。</p>{[...gapsByFile].map(([id,gaps])=><details key={id}><summary>{manifest.files[id]?.project}/{manifest.files[id]?.path} · {gaps.length} 条</summary>{gaps.map((g,i)=><p key={i}>{gapButton(g)}</p>)}</details>)}</details>}
+   {rows.filter(r => r.incomplete).map(({flow}) => <details key={flow.id}>
+    <summary>{flow.title} · 核查记录与链路范围</summary>
+    <p>链路覆盖 {flow.status}</p>
+    {Object.entries(checkNames).map(([key,label]) => {
+     const check = flow.reviewChecks?.[key];
+     return <p key={key}>{label} · {check?.status === 'checked' ? '已核查' : check?.status === 'na' ? '不适用' : '未核查'} {check?.evidence}</p>;
+    })}
+    {flow.coverageGaps?.map((g,i) => <p key={i}>{manifest.files[g.fileId]?.path} {gapButton(g)}</p>)}
+   </details>)}
+   {findings.filter(f => f.status === 'pending' && !affectsDecision(f)).map(f =>
+    <p key={f.id}><button onClick={() => open(f)}>{f.title} · 查看源码 ↗</button> {f.impact}</p>)}
+   {manifest.unknowns.map((u,i) => <p key={i}>{u.what} · {u.reason} · {u.how}</p>)}
+   {manifest.verifyPlan.map((v,i) => <p key={i}>{v.target} · {v.strategy} · {v.how}</p>)}
+  </details>
   {visible.filter(r => !r.low || filter !== 'all').map(row)}
   {filter === 'all' && visible.some(r => r.low) && <details><summary>有依据的低风险功能（{visible.filter(r => r.low).length}）</summary>{visible.filter(r => r.low).map(r => <div key={r.flow.id}>{row(r)}{[...new Set(r.flow.chains.flatMap(c => c.nodeIds).flatMap(id => manifest.nodes[id]?.annotations.map(a => a.risk_detail) || []).filter(Boolean))].map(reason => <p key={reason}>{reason}</p>)}</div>)}</details>}
  </>;

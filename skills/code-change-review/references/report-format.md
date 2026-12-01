@@ -184,3 +184,9 @@ chain.links 表达谁调用谁、条件/异步/跨服务边界；from/to 是本�
 在 journey.entries 每个接口填写 comparison。before/after/requirement/assessment 为有依据的短文，preserve 为需保留的行为列表（无则空数组并在 assessment 解释），fit 取 matches、partial、deviation、unknown。evidence 数组每项填 kind（source/test/requirement/gap）、label、detail；source 必须填同功能 hopId、side（old/new）、line。test 必填 status（passed/failed/pending），可附相同源码定位；detail 写运行版本、命令与结果或尚未执行原因。需求和缺口可使用文字依据。旧报告可省略 comparison。
 
 comparison.summary 是接口折叠时显示的一句业务摘要。旧报告可省略。
+
+3.12 支持 findings[].nextStep（下一步需核对的动作）和 comparison.behaviors（title、before、after、preserve，以及指向 comparison.evidence 的零起始 evidenceIndices 数组）。旧报告无 behaviors 时沿用接口级内容。
+
+3.13 增加顶层 reviewSummary，含 what、how、skippable 三个非空字符串，可加 focus 简述最值得检查的行为或实现边界。待核对 finding 仅在缺失证据影响审阅判断时填写 decisionImpact，并同时提供 nextStep 和原有源码锚点。常规采集缺口继续留在覆盖或核查记录中。
+
+3.14 支持可选的 flowPoints[].reviewFocus，含 what、why 和 target。target 使用 {entryId, behaviorIndex} 指向本功能接口下零起始的行为卡片，或使用 {findingId} 跳到本功能的已确认问题或影响判断的待核对项源码。每个功能只写最值得核对的一项。
